@@ -69,6 +69,9 @@
             <?php nav_item('รับใบเบิกพัสดุ', 'fa-boxes', site_url('documents/requisition'), $s1==='documents'&&$s2==='requisition'&&$s3!=='search'); ?>
             <?php nav_item('ค้นหาหนังสือ', 'fa-search', site_url('documents/search'), $s1==='documents'&&$s2==='search'); ?>
             <?php nav_item('ค้นหาใบเบิก', 'fa-boxes', site_url('documents/requisition/search'), false); ?>
+            <?php if (can_use_inspection()): ?>
+                <?php nav_item('รายงานผลการตรวจรับ', 'fa-clipboard-check', site_url('documents/inspection'), $s1==='documents'&&$s2==='inspection'); ?>
+            <?php endif; ?>
 
             <?php if ($isAdmin): ?>
                 <?php nav_header('ระบบจัดการข้อมูลพื้นฐาน'); ?>
@@ -78,6 +81,7 @@
                 <?php nav_item('จัดการกำลังพล', 'fa-users', site_url('admin/personnel'), $s1==='admin'&&$s2==='personnel'); ?>
                 <?php nav_item('จัดการยศ', 'fa-medal', site_url('admin/ranks'), $s1==='admin'&&$s2==='ranks'); ?>
                 <?php nav_item('จัดการประเภทหนังสือ', 'fa-tags', site_url('admin/document-types'), $s1==='admin'&&$s2==='document_types'); ?>
+                <?php nav_item('ประวัติการใช้งาน', 'fa-history', site_url('admin/logs'), $s1==='admin'&&$s2==='logs'); ?>
                 <?php nav_item('ตั้งค่าระบบ', 'fa-cog', site_url('admin/settings'), $s1==='admin'&&$s2==='settings'); ?>
             <?php endif; ?>
 

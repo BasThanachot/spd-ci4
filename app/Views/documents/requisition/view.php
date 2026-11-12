@@ -1,6 +1,6 @@
 <?= $this->extend('layouts/main') ?>
 <?= $this->section('content') ?>
-<?php $isStaff=in_array($role,['admin','staff'],true);
+<?php $isStaff=can_manage_requisition();   // ใครเห็นคลังนี้ จัดการได้
   function reqrow($k,$v){ echo '<tr><th class="bg-slate-50 text-left align-top text-slate-500 font-medium px-3 py-2 border-r border-slate-200" style="width:220px">'.$k.'</th><td class="px-3 py-2">'.$v.'</td></tr>'; } ?>
 
 <div class="bg-white rounded-xl border-t-4 border-navy-600 border border-slate-200 max-w-4xl">
@@ -57,11 +57,11 @@
     </div>
 </div>
 
-<?php if ($doc->status==='received' && in_array($role,['admin','warehouse'],true)): ?>
+<?php if ($doc->status==='received' && $isStaff): ?>
 <div class="bg-white rounded-xl border-t-4 border-emerald-500 border border-slate-200 max-w-4xl mt-5">
     <div class="px-5 py-3 border-b border-slate-100"><h3 class="font-medium text-slate-700"><i class="fas fa-truck text-emerald-600"></i> สั่งจ่ายพัสดุ</h3></div>
     <div class="p-5">
-        <?php if (session('errors')): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)session('errors') as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
+        <?php if (validation_errors()): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)validation_errors() as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
         <form method="post" action="<?= site_url('documents/requisition/deliver/'.$doc->id) ?>" enctype="multipart/form-data" class="space-y-4">
             <?= csrf_field() ?>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -83,4 +83,25 @@
     </div>
 </div>
 <?php endif; ?>
+
+<!-- ประวัติการดำเนินการ -->
+<div class="bg-white rounded-xl border border-slate-200 max-w-4xl mt-5">
+    <div class="px-5 py-3 border-b border-slate-100"><h3 class="font-medium text-slate-700"><i class="fas fa-history text-slate-500"></i> ประวัติการดำเนินการ</h3></div>
+    <div class="p-5">
+        <?php if (empty($logs)): ?>
+            <p class="text-sm text-slate-400">ยังไม่มีประวัติ (เริ่มบันทึกตั้งแต่เปิดใช้ระบบ log)</p>
+        <?php else: ?>
+            <ul class="space-y-3 text-sm">
+                <?php foreach ($logs as $lg): ?>
+                    <li class="border-l-2 border-navy-200 pl-3">
+                        <div><span class="font-medium text-navy-700"><?= esc(action_label($lg->action)) ?></span>
+                            โดย <?= esc($lg->full_name ?: $lg->username) ?>
+                            <span class="text-slate-400">· <?= esc(thai_datetime($lg->created_at, true)) ?></span></div>
+                        <?php if ($lg->detail): ?><div class="text-slate-500 mt-0.5"><?= nl2br(esc($lg->detail)) ?></div><?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </div>
+</div>
 <?= $this->endSection() ?>

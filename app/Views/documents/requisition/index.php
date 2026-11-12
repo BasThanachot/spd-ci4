@@ -1,6 +1,6 @@
 <?= $this->extend('layouts/main') ?>
 <?= $this->section('content') ?>
-<?php $isStaff = in_array($role, ['admin','staff'], true); ?>
+<?php $isStaff = can_manage_requisition(); // ใครเห็นคลังไหน จัดการคลังนั้นได้ ?>
 <div class="bg-white rounded-xl border border-slate-200">
     <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-slate-100">
         <h3 class="font-medium text-slate-700">รายการใบเบิกพัสดุ ปีงบประมาณ <?= esc($selected_year) ?></h3>

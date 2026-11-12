@@ -4,7 +4,7 @@
   $v=fn($f,$d='')=>esc(old($f,$isEdit?($doc->$f??''):$d));
   $sel=fn($f,$optId)=> (string)old($f,$isEdit?($doc->$f??''):'')===(string)$optId?'selected':''; ?>
 <div class="bg-white rounded-xl border-t-4 border-navy-600 border border-slate-200 p-5 sm:p-6 max-w-4xl">
-    <?php if (session('errors')): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)session('errors') as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
+    <?php if (validation_errors()): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)validation_errors() as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
     <?php if (!empty($upload_error)): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><?= esc($upload_error) ?></div><?php endif; ?>
     <form method="post" action="<?= $isEdit?site_url('documents/requisition/edit/'.$doc->id):site_url('documents/requisition/create') ?>" enctype="multipart/form-data" class="space-y-4">
         <?= csrf_field() ?>
@@ -15,7 +15,8 @@
                 </select></div>
             <?php if ($isEdit && $doc->delivery_unit_no): ?>
             <div><label class="block text-sm font-medium text-slate-600 mb-1">เลขที่หน่วยจ่าย</label>
-                <input type="text" value="<?= esc($doc->delivery_unit_no) ?>" disabled class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500"></div>
+                <input type="text" value="<?= esc($doc->delivery_unit_no) ?>" disabled class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
+                <small class="text-slate-400">ถ้าเปลี่ยนคลัง ระบบจะออกเลขใหม่ของคลังนั้นให้</small></div>
             <?php endif; ?>
             <div><label class="block text-sm font-medium text-slate-600 mb-1">วันที่รับ <span class="text-red-500">*</span></label>
                 <input type="date" name="receive_date" value="<?= $v('receive_date', date('Y-m-d')) ?>" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-500/20"></div>

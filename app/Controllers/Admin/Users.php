@@ -4,10 +4,20 @@ namespace App\Controllers\Admin;
 
 use App\Models\UserModel;
 use App\Models\PersonnelModel;
+use App\Models\DepartmentModel;
 
 class Users extends AdminController
 {
     private UserModel $m;
+
+    /** ข้อความแจ้งเตือนภาษาไทยของฟอร์มผู้ใช้งาน */
+    private array $messages = [
+        'username'     => ['required' => 'กรุณากรอกชื่อผู้ใช้งาน', 'max_length' => 'ชื่อผู้ใช้งานยาวเกิน 50 ตัวอักษร'],
+        'password'     => ['required' => 'กรุณากรอกรหัสผ่าน', 'min_length' => 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'],
+        'full_name'    => ['required' => 'กรุณากรอกชื่อ-สกุล', 'max_length' => 'ชื่อ-สกุลยาวเกิน 150 ตัวอักษร'],
+        'role'         => ['required' => 'กรุณาเลือกสิทธิ์การใช้งาน', 'in_list' => 'สิทธิ์การใช้งานไม่ถูกต้อง'],
+        'personnel_id' => ['is_natural_no_zero' => 'กำลังพลที่เลือกไม่ถูกต้อง'],
+    ];
 
     public function __construct()
     {
@@ -34,7 +44,7 @@ class Users extends AdminController
             'personnel_id' => 'permit_empty|is_natural_no_zero',
         ];
 
-        if ($this->request->getMethod() === 'post' && $this->validate($rules)) {
+        if ($this->request->getMethod() === 'post' && $this->validate($rules, $this->messages)) {
             $username = $this->request->getPost('username');
             if ($this->m->usernameExists($username)) {
                 $duplicate = true;
@@ -49,6 +59,7 @@ class Users extends AdminController
                     'created_at'   => date('Y-m-d H:i:s'),
                     'created_by'   => current_user_id(),
                 ]);
+                save_user_warehouses((int) $this->m->getInsertID(), (array) $this->request->getPost('warehouse_ids'));
 
                 return redirect()->to('admin/users')->with('success', 'เพิ่มผู้ใช้งานเรียบร้อยแล้ว');
             }
@@ -56,9 +67,11 @@ class Users extends AdminController
 
         return $this->render('admin/users/form', [
             'title'     => 'เพิ่มผู้ใช้งาน',
-            'user'      => null,
-            'duplicate' => $duplicate,
-            'personnel' => (new PersonnelModel())->getActiveJoined(),
+            'user'        => null,
+            'duplicate'   => $duplicate,
+            'personnel'   => (new PersonnelModel())->getActiveJoined(),
+            'departments' => (new DepartmentModel())->getActive('department_code'),
+            'warehouses'  => [],
         ]);
     }
 
@@ -79,7 +92,7 @@ class Users extends AdminController
             'personnel_id' => 'permit_empty|is_natural_no_zero',
         ];
 
-        if ($this->request->getMethod() === 'post' && $this->validate($rules)) {
+        if ($this->request->getMethod() === 'post' && $this->validate($rules, $this->messages)) {
             $username = $this->request->getPost('username');
             if ($this->m->usernameExists($username, (int) $id)) {
                 $duplicate = true;
@@ -100,6 +113,7 @@ class Users extends AdminController
                 }
 
                 $this->m->update($id, $update);
+                save_user_warehouses((int) $id, (array) $this->request->getPost('warehouse_ids'));
 
                 return redirect()->to('admin/users')->with('success', 'แก้ไขผู้ใช้งานเรียบร้อยแล้ว');
             }
@@ -107,9 +121,11 @@ class Users extends AdminController
 
         return $this->render('admin/users/form', [
             'title'     => 'แก้ไขผู้ใช้งาน',
-            'user'      => $user,
-            'duplicate' => $duplicate,
-            'personnel' => (new PersonnelModel())->getActiveJoined(),
+            'user'        => $user,
+            'duplicate'   => $duplicate,
+            'personnel'   => (new PersonnelModel())->getActiveJoined(),
+            'departments' => (new DepartmentModel())->getActive('department_code'),
+            'warehouses'  => user_warehouse_ids((int) $id),
         ]);
     }
 

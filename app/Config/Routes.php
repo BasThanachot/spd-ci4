@@ -27,6 +27,9 @@ $routes->get('auth/logout', 'Auth::logout');
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('dashboard', 'Dashboard::index');
 
+    // เสิร์ฟไฟล์แนบ (fallback เมื่อ Apache เสิร์ฟสแตติกไม่ได้) — ต้องล็อกอินก่อน
+    $routes->get('uploads/(:any)', 'FileController::serve/$1');
+
     // ---- หนังสือรับ ----
     $routes->group('documents/received', static function ($routes) {
         $routes->get('/', 'Documents\Received::index');
@@ -75,6 +78,19 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('restore/(:num)', 'Documents\Requisition::restore/$1');
     });
 
+    // ---- ทะเบียนผลการตรวจรับ (สิทธิ์เช็คใน controller: can_use_inspection) ----
+    $routes->group('documents/inspection', static function ($routes) {
+        $routes->get('/', 'Documents\Inspection::index');
+        $routes->get('trashed', 'Documents\Inspection::trashed');
+        $routes->get('create', 'Documents\Inspection::create');
+        $routes->post('create', 'Documents\Inspection::create');
+        $routes->get('view/(:num)', 'Documents\Inspection::view/$1');
+        $routes->get('edit/(:num)', 'Documents\Inspection::edit/$1');
+        $routes->post('edit/(:num)', 'Documents\Inspection::edit/$1');
+        $routes->post('delete/(:num)', 'Documents\Inspection::delete/$1');
+        $routes->post('restore/(:num)', 'Documents\Inspection::restore/$1');
+    });
+
     // ---- ผู้ดูแลระบบ: ข้อมูลพื้นฐาน (CRUD + soft delete) ----
     $adminCrud = static function ($routes, string $seg, string $ctrl) {
         $routes->group($seg, static function ($routes) use ($ctrl) {
@@ -94,6 +110,9 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $adminCrud($routes, 'admin/document-types', 'Admin\DocumentTypes');
     $adminCrud($routes, 'admin/personnel', 'Admin\Personnel');
     $adminCrud($routes, 'admin/users', 'Admin\Users');
+
+    // ประวัติการใช้งาน (log)
+    $routes->get('admin/logs', 'Admin\Logs::index');
 
     // ตั้งค่าระบบ
     $routes->get('admin/settings', 'Admin\Settings::index');

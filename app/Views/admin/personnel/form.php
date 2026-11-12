@@ -4,7 +4,7 @@
   $v=fn($f,$d='')=>esc(old($f,$isEdit?($person->$f??''):$d));
   $sel=fn($f,$optId)=> (string)old($f,$isEdit?($person->$f??''):'')===(string)$optId?'selected':''; ?>
 <div class="bg-white rounded-xl border-t-4 border-navy-600 border border-slate-200 p-5 sm:p-6 max-w-3xl">
-    <?php if (session('errors')): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)session('errors') as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
+    <?php if (validation_errors()): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)validation_errors() as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
     <form method="post" action="<?= $isEdit?site_url('admin/personnel/edit/'.$person->id):site_url('admin/personnel/create') ?>" class="space-y-4">
         <?= csrf_field() ?>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

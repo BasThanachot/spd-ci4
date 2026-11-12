@@ -2,7 +2,7 @@
 <?= $this->section('content') ?>
 <?php $isEdit=!empty($department); $v=fn($f,$d='')=>esc(old($f,$isEdit?($department->$f??''):$d)); ?>
 <div class="bg-white rounded-xl border-t-4 border-navy-600 border border-slate-200 p-5 sm:p-6 max-w-2xl">
-    <?php if (session('errors')): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)session('errors') as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
+    <?php if (validation_errors()): ?><div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5"><ul class="list-disc list-inside"><?php foreach((array)validation_errors() as $e):?><li><?= esc($e) ?></li><?php endforeach;?></ul></div><?php endif; ?>
     <form method="post" action="<?= $isEdit?site_url('admin/departments/edit/'.$department->id):site_url('admin/departments/create') ?>" class="space-y-4">
         <?= csrf_field() ?>
         <div><label class="block text-sm font-medium text-slate-600 mb-1">รหัสหน่วยงาน</label>

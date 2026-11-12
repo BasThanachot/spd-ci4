@@ -43,10 +43,21 @@ class DocumentRequisitionModel extends Model
         return $b;
     }
 
-    public function getByYear(string $ys, string $ye, ?string $search = null): array
+    /** จำกัดเฉพาะคลังที่เห็นได้ (null = ทุกคลัง) */
+    private function applyWarehouses($b, ?array $deptIds)
+    {
+        if ($deptIds !== null) {
+            $b->whereIn('r.department_id', $deptIds ?: [0]);
+        }
+
+        return $b;
+    }
+
+    public function getByYear(string $ys, string $ye, ?string $search = null, ?array $deptIds = null): array
     {
         $b = $this->baseSelect()->where('r.deleted_at', null)
             ->where('r.receive_date >=', $ys)->where('r.receive_date <=', $ye);
+        $this->applyWarehouses($b, $deptIds);
         $this->applySearch($b, $search);
 
         return $b->orderBy('r.receive_date', 'DESC')->orderBy('r.id', 'DESC')->get()->getResult();
@@ -67,10 +78,12 @@ class DocumentRequisitionModel extends Model
         return $this->baseSelect()->where('r.id', $id)->get()->getRow();
     }
 
-    public function getDeleted(): array
+    public function getDeleted(?array $deptIds = null): array
     {
-        return $this->baseSelect()->where('r.deleted_at IS NOT NULL', null, false)
-            ->orderBy('r.id', 'DESC')->get()->getResult();
+        $b = $this->baseSelect()->where('r.deleted_at IS NOT NULL', null, false);
+        $this->applyWarehouses($b, $deptIds);
+
+        return $b->orderBy('r.id', 'DESC')->get()->getResult();
     }
 
     public function searchDocs(array $f): array
@@ -89,6 +102,7 @@ class DocumentRequisitionModel extends Model
         if (! empty($f['department_id']))  $b->where('r.department_id', $f['department_id']);
         if (! empty($f['req_department'])) $b->where('r.req_department', $f['req_department']);
         if (! empty($f['status']))         $b->where('r.status', $f['status']);
+        $this->applyWarehouses($b, $f['department_ids'] ?? null);
 
         return $b->orderBy('r.receive_date', 'DESC')->orderBy('r.id', 'DESC')->get()->getResult();
     }

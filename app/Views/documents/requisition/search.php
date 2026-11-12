@@ -18,7 +18,7 @@
                 </select></div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <?php if ($role!=='warehouse'): ?>
+            <?php if (count($departments) > 1): ?>
             <div class="md:col-span-4"><label class="block text-sm font-medium text-slate-600 mb-1">คลัง</label>
                 <select name="department_id" class="select2 w-full"><option value="">- ทั้งหมด -</option>
                     <?php foreach ($departments as $d): ?><option value="<?= $d->id ?>" <?= (string)$department_id===(string)$d->id?'selected':'' ?>><?= esc($d->department_name) ?></option><?php endforeach; ?>

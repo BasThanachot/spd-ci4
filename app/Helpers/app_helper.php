@@ -92,7 +92,7 @@ if (! function_exists('generate_doc_no')) {
 
         $ok = $db->query(
             'INSERT INTO doc_counters (counter_type, fiscal_year_be, last_number)
-             VALUES (?, ?, 1)
+             VALUES (?, ?, LAST_INSERT_ID(1))
              ON DUPLICATE KEY UPDATE last_number = LAST_INSERT_ID(last_number + 1)',
             [$type, $be]
         );
@@ -109,7 +109,7 @@ if (! function_exists('generate_doc_no')) {
 
 if (! function_exists('generate_delivery_unit_no')) {
     /**
-     * สร้างเลขที่หน่วยจ่ายรูปแบบ ccNNNN (2 ตัวแรกของรหัสคลัง + ลำดับ 4 หลัก)
+     * สร้างเลขที่หน่วยจ่ายรูปแบบ ccNNNN/yy (2 หลักท้ายของรหัสคลัง + ลำดับ 4 หลัก + /ปีงบ)
      * รีเซ็ตตามปีงบประมาณและคลัง (requisition_counters)
      *
      * @return string|false
@@ -118,12 +118,16 @@ if (! function_exists('generate_delivery_unit_no')) {
     {
         $db = \Config\Database::connect();
 
-        $cc = strtoupper(substr(str_pad((string) $departmentCode, 2, '0'), 0, 2));
+        // ใช้ 2 หลักท้ายของรหัสคลัง: 701 -> 01, 702 -> 02, 703 -> 03
+        $digits = preg_replace('/\D/', '', (string) $departmentCode);
+        $cc     = $digits !== ''
+            ? substr(str_pad($digits, 2, '0', STR_PAD_LEFT), -2)
+            : strtoupper(substr(str_pad((string) $departmentCode, 2, '0'), 0, 2));
         $be = to_fiscal_year_be($date);
 
         $ok = $db->query(
             'INSERT INTO requisition_counters (department_id, fiscal_year_be, last_number)
-             VALUES (?, ?, 1)
+             VALUES (?, ?, LAST_INSERT_ID(1))
              ON DUPLICATE KEY UPDATE last_number = LAST_INSERT_ID(last_number + 1)',
             [$departmentId, $be]
         );
@@ -134,7 +138,8 @@ if (! function_exists('generate_delivery_unit_no')) {
         $row  = $db->query('SELECT LAST_INSERT_ID() AS next_number')->getRow();
         $next = (int) $row->next_number;
 
-        return $cc . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        // ต่อท้ายด้วย /ปีงบ 2 หลัก เช่น 030001/70
+        return $cc . str_pad((string) $next, 4, '0', STR_PAD_LEFT) . '/' . substr((string) $be, -2);
     }
 }
 
@@ -235,3 +240,213 @@ if (! function_exists('can_edit_documents')) {
         return in_array(current_role(), ['admin', 'staff'], true);
     }
 }
+
+/* ---------- ทะเบียนผลการตรวจรับ (แผนกควบคุม) ---------- */
+
+// สวิตช์: true = ตอนนี้เปิดให้เฉพาะผู้ดูแลระบบ / false = เปิดให้แผนกควบคุมด้วย
+if (! defined('INSPECTION_ADMIN_ONLY')) {
+    define('INSPECTION_ADMIN_ONLY', false);
+}
+
+if (! function_exists('current_department_id')) {
+    /** แผนกของผู้ใช้ที่ล็อกอิน (users.personnel_id -> personnel.department_id) แคชต่อ request */
+    function current_department_id(): int
+    {
+        static $dept = null;
+        if ($dept === null) {
+            $row = \Config\Database::connect()->table('users u')
+                ->select('p.department_id')
+                ->join('personnel p', 'p.id = u.personnel_id', 'left')
+                ->where('u.id', current_user_id())
+                ->get()->getRow();
+            $dept = ($row && $row->department_id) ? (int) $row->department_id : 0;
+        }
+
+        return $dept;
+    }
+}
+
+if (! function_exists('control_department_id')) {
+    /** id ของแผนกควบคุม — หาจากชื่อแผนกที่มีคำว่า "ควบคุม" (แคชต่อ request) */
+    function control_department_id(): int
+    {
+        static $id = null;
+        if ($id === null) {
+            $row = \Config\Database::connect()->table('departments')
+                ->select('id')
+                ->like('department_name', 'ควบคุม')
+                ->where('deleted_at', null)
+                ->orderBy('id')
+                ->get()->getRow();
+            $id = $row ? (int) $row->id : 0;
+        }
+
+        return $id;
+    }
+}
+
+if (! function_exists('can_use_inspection')) {
+    /** ใช้ทะเบียนผลการตรวจรับได้ไหม: admin เสมอ + แผนกควบคุม (เมื่อปิดสวิตช์ admin-only) */
+    function can_use_inspection(): bool
+    {
+        if (is_admin()) {
+            return true;
+        }
+        if (INSPECTION_ADMIN_ONLY) {
+            return false;
+        }
+        $controlDept = control_department_id();
+
+        return $controlDept > 0 && current_department_id() === $controlDept;
+    }
+}
+
+/* ---------- ใบเบิกพัสดุ: คลังที่ผู้ใช้เห็นได้ ---------- */
+
+if (! function_exists('allowed_warehouse_ids')) {
+    /**
+     * คลัง (departments.id) ที่ผู้ใช้ปัจจุบันเห็นในใบเบิกพัสดุ — null = ทุกคลัง
+     * admin = ทุกคลัง
+     * คนอื่น = คลังของกำลังพลที่ผูกไว้ + คลังที่ admin เลือกเพิ่มให้ (user_warehouses)
+     * ไม่ได้ผูกกำลังพลและไม่มีคลังที่เลือกไว้ = ไม่เห็นใบเบิกเลย
+     */
+    function allowed_warehouse_ids(): ?array
+    {
+        static $ids = false;
+        if ($ids !== false) {
+            return $ids;
+        }
+        if (is_admin()) {
+            return $ids = null;
+        }
+
+        try {
+            $rows = Database::connect()->table('user_warehouses')
+                ->select('department_id')->where('user_id', current_user_id())
+                ->get()->getResultArray();
+        } catch (\Throwable $e) {
+            $rows = [];   // ยังไม่ได้รัน spd_user_warehouses.sql
+        }
+        $ids = array_map('intval', array_column($rows, 'department_id'));
+        if (current_department_id() > 0) {
+            $ids[] = current_department_id();
+        }
+
+        return $ids = array_values(array_unique($ids));
+    }
+}
+
+if (! function_exists('can_see_warehouse')) {
+    function can_see_warehouse(int $departmentId): bool
+    {
+        $allowed = allowed_warehouse_ids();
+
+        return $allowed === null || in_array($departmentId, $allowed, true);
+    }
+}
+
+if (! function_exists('user_warehouse_ids')) {
+    /** คลังที่ตั้งไว้ให้ผู้ใช้คนหนึ่ง (ใช้ในหน้าจัดการผู้ใช้) */
+    function user_warehouse_ids(int $userId): array
+    {
+        try {
+            $rows = Database::connect()->table('user_warehouses')
+                ->select('department_id')->where('user_id', $userId)->get()->getResultArray();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return array_map('intval', array_column($rows, 'department_id'));
+    }
+}
+
+if (! function_exists('save_user_warehouses')) {
+    /** บันทึกคลังที่ผู้ใช้เห็นได้ (ลบของเดิมแล้วใส่ใหม่) */
+    function save_user_warehouses(int $userId, array $departmentIds): void
+    {
+        $db = Database::connect();
+        $db->table('user_warehouses')->where('user_id', $userId)->delete();
+        $ids = array_unique(array_filter(array_map('intval', $departmentIds)));
+        foreach ($ids as $deptId) {
+            $db->table('user_warehouses')->insert(['user_id' => $userId, 'department_id' => $deptId]);
+        }
+    }
+}
+
+if (! function_exists('can_manage_requisition')) {
+    /** ลงรับ/แก้ไข/ลบ/สั่งจ่ายใบเบิกได้ไหม = มีคลังที่เห็นได้อย่างน้อย 1 คลัง (admin ได้เสมอ) */
+    function can_manage_requisition(): bool
+    {
+        $allowed = allowed_warehouse_ids();
+
+        return $allowed === null || $allowed !== [];
+    }
+}
+
+/* ---------- ประวัติการใช้งาน (activity_logs) ---------- */
+
+if (! function_exists('log_activity')) {
+    /**
+     * บันทึกว่าใครทำอะไร — ไม่ให้ error ของ log ทำให้งานหลักล้ม
+     * $detail: string หรือ array (จะเก็บเป็นข้อความบรรทัดละรายการ)
+     */
+    function log_activity(string $module, string $action, ?int $recordId = null, ?string $label = null, $detail = null): void
+    {
+        try {
+            if (is_array($detail)) {
+                $detail = $detail ? implode("\n", $detail) : null;
+            }
+            $session = session();
+            Database::connect()->table('activity_logs')->insert([
+                'user_id'      => $session->get('user_id'),
+                'username'     => $session->get('username'),
+                'full_name'    => $session->get('full_name'),
+                'module'       => $module,
+                'action'       => $action,
+                'record_id'    => $recordId,
+                'record_label' => $label,
+                'detail'       => $detail,
+                'ip_address'   => service('request')->getIPAddress(),
+                'created_at'   => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'log_activity failed: ' . $e->getMessage());
+        }
+    }
+}
+
+if (! function_exists('diff_fields')) {
+    /**
+     * เทียบค่าเก่า/ใหม่ คืนรายการ "ชื่อช่อง: เก่า → ใหม่" เฉพาะช่องที่เปลี่ยน
+     * $labels = [field => ชื่อภาษาไทย], $display = [field => callable(value) => ข้อความ]
+     */
+    function diff_fields($old, array $new, array $labels, array $display = []): array
+    {
+        $out = [];
+        foreach ($labels as $f => $label) {
+            if (! array_key_exists($f, $new)) {
+                continue;
+            }
+            $a = is_object($old) ? ($old->$f ?? null) : ($old[$f] ?? null);
+            $b = $new[$f];
+            if ((string) $a === (string) $b) {
+                continue;
+            }
+            $fmt = $display[$f] ?? static fn($v) => ($v === null || $v === '') ? '-' : (string) $v;
+            $out[] = $label . ': ' . $fmt($a) . ' → ' . $fmt($b);
+        }
+
+        return $out;
+    }
+}
+
+if (! function_exists('action_label')) {
+    function action_label(string $action): string
+    {
+        return [
+            'create' => 'เพิ่ม/ลงรับ', 'update' => 'แก้ไข', 'delete' => 'ลบ', 'restore' => 'กู้คืน',
+            'deliver' => 'สั่งจ่าย', 'cancel_delivery' => 'ยกเลิกสั่งจ่าย',
+        ][$action] ?? $action;
+    }
+}
+
