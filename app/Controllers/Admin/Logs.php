@@ -47,8 +47,8 @@ class Logs extends AdminController
             'users'   => $users,
             'f'       => $f,
             'error'   => $error,
-            'modules' => ['requisition' => 'ใบเบิกพัสดุ'],
-            'actions' => ['create', 'update', 'delete', 'restore', 'deliver', 'cancel_delivery'],
+            'modules' => ['requisition' => 'ใบเบิกพัสดุ', 'specs' => 'คุณลักษณะวัสดุอุปกรณ์'],
+            'actions' => ['create', 'update', 'delete', 'restore', 'deliver', 'cancel_delivery', 'import'],
         ]);
     }
 }

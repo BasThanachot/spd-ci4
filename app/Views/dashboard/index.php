@@ -151,21 +151,28 @@
 </div>
 
 <script>
-$(function () {
+// รอให้โหลดสคริปต์ท้ายหน้า (Chart.js อยู่ใน layout ด้านล่างเนื้อหา) ก่อนค่อยวาดกราฟ
+document.addEventListener('DOMContentLoaded', function () {
     var palette = ['#2b4a75','#059669','#f59e0b','#e11d48','#0891b2','#7c3aed','#ea580c'];
     var baseOpts = { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true,ticks:{precision:0}}} };
-    if (window.Chart) {
-        new Chart(document.getElementById('chartReceived'), {
+
+    function drawChart(id, labels, values) {
+        var canvas = document.getElementById(id);
+        if (!canvas) { return; }
+        if (!labels.length) {   // ปีงบนี้ยังไม่มีหนังสือ
+            canvas.outerHTML = '<div style="text-align:center;padding:48px 0;color:#94a3b8;font-size:14px">' +
+                '<i class="fas fa-chart-bar" style="font-size:28px;display:block;margin-bottom:8px;opacity:.5"></i>ยังไม่มีข้อมูลในปีงบนี้</div>';
+            return;
+        }
+        if (!window.Chart) { return; }
+        new Chart(canvas, {
             type:'bar',
-            data:{ labels: <?= json_encode($recvLabels) ?>, datasets:[{label:'จำนวน', data: <?= json_encode($recvValues) ?>, backgroundColor:palette, borderRadius:6}] },
-            options: baseOpts
-        });
-        new Chart(document.getElementById('chartSent'), {
-            type:'bar',
-            data:{ labels: <?= json_encode($sentLabels) ?>, datasets:[{label:'จำนวน', data: <?= json_encode($sentValues) ?>, backgroundColor:palette, borderRadius:6}] },
+            data:{ labels: labels, datasets:[{label:'จำนวน', data: values, backgroundColor:palette, borderRadius:6}] },
             options: baseOpts
         });
     }
+    drawChart('chartReceived', <?= json_encode($recvLabels, JSON_UNESCAPED_UNICODE) ?>, <?= json_encode($recvValues) ?>);
+    drawChart('chartSent', <?= json_encode($sentLabels, JSON_UNESCAPED_UNICODE) ?>, <?= json_encode($sentValues) ?>);
 });
 </script>
 <?= $this->endSection() ?>

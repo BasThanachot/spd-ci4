@@ -79,17 +79,35 @@ class DocumentSentModel extends Model
         return $b->orderBy('ds.sent_date', 'DESC')->orderBy('ds.id', 'DESC')->get()->getResult();
     }
 
-    /** นับแยกตามประเภทหนังสือ (ใช้ในกราฟแดชบอร์ด) */
+    /**
+     * นับแยกตามประเภทหนังสือ (ใช้ในกราฟแดชบอร์ด)
+     * แสดงทุกประเภท (ไม่มีหนังสือ = 0) เรียงตามลำดับประเภท + "ไม่ระบุประเภท" ถ้ามี
+     */
     public function countByType(string $from, string $to): array
     {
-        return $this->db->table('documents_sent ds')
-            ->select('document_types.type_name, COUNT(ds.id) AS total')
-            ->join('document_types', 'document_types.id = ds.document_type_id', 'left')
-            ->where('ds.deleted_at', null)
-            ->where('ds.sent_date >=', $from)
-            ->where('ds.sent_date <=', $to)
-            ->groupBy('document_types.type_name')
+        $db  = $this->db;
+        $on  = 'ds.document_type_id = t.id AND ds.deleted_at IS NULL'
+             . ' AND ds.sent_date >= ' . $db->escape($from) . ' AND ds.sent_date <= ' . $db->escape($to);
+        $rows = $db->table('document_types t')
+            ->select('t.type_name, COUNT(ds.id) AS total')
+            ->join('documents_sent ds', $on, 'left', false)
+            ->groupBy('t.id, t.type_name, t.deleted_at')
+            ->having('t.deleted_at IS NULL OR COUNT(ds.id) > 0')   // ประเภทที่ถูกลบ: แสดงเฉพาะถ้ายังมีหนังสือ
+            ->orderBy('t.id')
             ->get()->getResult();
+
+        // หนังสือที่ไม่ได้เลือกประเภท
+        $none = $db->table('documents_sent')
+            ->where('deleted_at', null)
+            ->groupStart()->where('document_type_id', null)->orWhere('document_type_id', 0)->groupEnd()
+            ->where('sent_date >=', $from)
+            ->where('sent_date <=', $to)
+            ->countAllResults();
+        if ($none > 0) {
+            $rows[] = (object) ['type_name' => null, 'total' => $none];
+        }
+
+        return $rows;
     }
 
     /** รายการส่งล่าสุด (ใช้ในแดชบอร์ด) */

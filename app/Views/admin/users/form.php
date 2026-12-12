@@ -35,6 +35,15 @@
                 <?php foreach ($departments as $dp): ?><option value="<?= $dp->id ?>" <?= in_array((int) $dp->id, $curWh, true) ? 'selected' : '' ?>><?= esc(($dp->department_code ? '[' . $dp->department_code . '] ' : '') . $dp->department_name) ?></option><?php endforeach; ?>
             </select>
             <p class="mt-1 text-xs text-slate-500">ปกติเห็นเฉพาะคลังของกำลังพลที่ผูกไว้ · เลือกเพิ่มได้หลายคลัง (เช่น ธุรการที่ลงรับให้ทุกคลัง) · ผู้ดูแลระบบเห็นทุกคลังเสมอ</p></div>
+        <?php if (specs_permission_ready()): ?>
+        <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+            <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="can_edit_specs" value="1" <?= old('can_edit_specs', $isEdit ? ($user->can_edit_specs ?? 0) : 0) ? 'checked' : '' ?> class="rounded border-slate-300 text-navy-600">
+                อนุญาตให้เพิ่ม/แก้ไข/ลบ <b>คุณลักษณะวัสดุอุปกรณ์</b>
+            </label>
+            <p class="mt-1 text-xs text-slate-500">ไม่ติ๊ก = ดูได้อย่างเดียว · ผู้ดูแลระบบแก้ไขได้เสมอ</p>
+        </div>
+        <?php endif; ?>
         <?php if ($isEdit): ?>
         <div><label class="inline-flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" name="is_active" value="1" <?= (old('is_active', $user->is_active)?'checked':'') ?> class="rounded border-slate-300 text-navy-600"> เปิดใช้งานบัญชี

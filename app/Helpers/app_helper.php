@@ -301,6 +301,68 @@ if (! function_exists('can_use_inspection')) {
     }
 }
 
+/* ---------- คุณลักษณะวัสดุอุปกรณ์: สิทธิ์แก้ไข ---------- */
+
+if (! function_exists('specs_permission_ready')) {
+    /** มีคอลัมน์ users.can_edit_specs แล้วหรือยัง (รัน spd_material_specs.sql แล้ว) */
+    function specs_permission_ready(): bool
+    {
+        static $ok = null;
+        if ($ok === null) {
+            try {
+                $ok = Database::connect()->fieldExists('can_edit_specs', 'users');
+            } catch (\Throwable $e) {
+                $ok = false;
+            }
+        }
+
+        return $ok;
+    }
+}
+
+if (! function_exists('can_edit_specs')) {
+    /** เพิ่ม/แก้ไข/ลบคุณลักษณะวัสดุได้ไหม: admin เสมอ + ผู้ที่ admin ติ๊กอนุญาต (users.can_edit_specs) */
+    function can_edit_specs(): bool
+    {
+        static $can = null;
+        if ($can !== null) {
+            return $can;
+        }
+        if (is_admin()) {
+            return $can = true;
+        }
+        if (! specs_permission_ready()) {
+            return $can = false;
+        }
+        $row = Database::connect()->table('users')->select('can_edit_specs')
+            ->where('id', current_user_id())->get()->getRow();
+
+        return $can = ($row && (int) $row->can_edit_specs === 1);
+    }
+}
+
+if (! function_exists('spec_html')) {
+    /**
+     * แสดงข้อความคุณลักษณะ: escape ก่อน แล้วแปลง [red]...[/red] เป็นตัวแดง
+     * $nl2br = true ขึ้นบรรทัดใหม่ตามข้อความ
+     */
+    function spec_html(?string $text, bool $nl2br = false): string
+    {
+        $html = esc((string) $text);
+        $html = preg_replace('/\[red\](.*?)\[\/red\]/su', '<span style="color:#dc2626">$1</span>', $html);
+
+        return $nl2br ? nl2br($html) : $html;
+    }
+}
+
+if (! function_exists('spec_plain')) {
+    /** ตัดแท็ก [red] ออก (ใช้กับ title, ชื่อในป๊อปอัป, log) */
+    function spec_plain(?string $text): string
+    {
+        return str_replace(['[red]', '[/red]'], '', (string) $text);
+    }
+}
+
 /* ---------- ใบเบิกพัสดุ: คลังที่ผู้ใช้เห็นได้ ---------- */
 
 if (! function_exists('allowed_warehouse_ids')) {
@@ -445,7 +507,7 @@ if (! function_exists('action_label')) {
     {
         return [
             'create' => 'เพิ่ม/ลงรับ', 'update' => 'แก้ไข', 'delete' => 'ลบ', 'restore' => 'กู้คืน',
-            'deliver' => 'สั่งจ่าย', 'cancel_delivery' => 'ยกเลิกสั่งจ่าย',
+            'deliver' => 'สั่งจ่าย', 'cancel_delivery' => 'ยกเลิกสั่งจ่าย', 'import' => 'นำเข้า Excel',
         ][$action] ?? $action;
     }
 }

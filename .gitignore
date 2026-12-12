@@ -18,3 +18,13 @@ Thumbs.db
 /__probe*.php
 # composer vendor (ที่ root) — assets offline ที่ public/assets/vendor ยังเก็บ
 /vendor/
+
+# ไฟล์แนบจริงของผู้ใช้ (เอกสารราชการ) — ไม่ขึ้น git
+/public/uploads/*
+!/public/uploads/.htaccess
+!/public/uploads/index.html
+# ข้อมูลผู้ใช้จริง / dump ข้อมูล
+/spd_users_sync.sql
+*.sql.gz
+# ไฟล์ทำงานชั่วคราว
+/Claude outputs/

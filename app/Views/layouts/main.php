@@ -69,6 +69,7 @@
             <?php nav_item('รับใบเบิกพัสดุ', 'fa-boxes', site_url('documents/requisition'), $s1==='documents'&&$s2==='requisition'&&$s3!=='search'); ?>
             <?php nav_item('ค้นหาหนังสือ', 'fa-search', site_url('documents/search'), $s1==='documents'&&$s2==='search'); ?>
             <?php nav_item('ค้นหาใบเบิก', 'fa-boxes', site_url('documents/requisition/search'), false); ?>
+            <?php nav_item('คุณลักษณะวัสดุอุปกรณ์', 'fa-list-alt', site_url('specs'), $s1==='specs'); ?>
             <?php if (can_use_inspection()): ?>
                 <?php nav_item('รายงานผลการตรวจรับ', 'fa-clipboard-check', site_url('documents/inspection'), $s1==='documents'&&$s2==='inspection'); ?>
             <?php endif; ?>
@@ -140,26 +141,111 @@
     function toggleSidebar(){document.getElementById('sidebar').classList.toggle('-translate-x-full');document.getElementById('backdrop').classList.toggle('hidden');}
 
     $(function () {
-        $('.datatable').DataTable({
+        $('.datatable').each(function () { var $t = $(this); $t.DataTable({
             dom: "<'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3'<'flex items-center gap-2'lB>f>" +
                  "<'overflow-x-auto'tr>" +
                  "<'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-3'ip>",
             buttons: [
-                { extend:'excelHtml5', text:'<i class="fas fa-file-excel"></i> Excel', title: document.title.split('|')[0].trim(), exportOptions:{columns:':not(:last-child)'} },
-                { extend:'print', text:'<i class="fas fa-print"></i> พิมพ์', title: document.title.split('|')[0].trim(), exportOptions:{columns:':not(:last-child)'} }
+                { extend:'excelHtml5', text:'<i class="fas fa-file-excel"></i> Excel', title: spdReportName($t),
+                  filename: function () { return spdFileName($t); }, exportOptions:{columns:':not(:last-child)'} },
+                { extend:'print', text:'<i class="fas fa-print"></i> พิมพ์', title:'', exportOptions:{columns:':not(:last-child)'},
+                  customize: function (win, conf, dt) { spdPrintLayout(win, dt); } }
             ],
             language: {
                 search:'ค้นหา:', lengthMenu:'แสดง _MENU_ รายการ',
                 info:'แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ', infoEmpty:'ไม่มีข้อมูล',
                 zeroRecords:'ไม่พบข้อมูลที่ค้นหา', paginate:{previous:'ก่อนหน้า',next:'ถัดไป'}
             }
-        });
+        }); });
         $('.select2').select2({ width:'100%', placeholder:'— เลือก —' });
 
         toastr.options = { positionClass:'toast-top-right', timeOut:3500, progressBar:true };
         <?php if ($m = session()->getFlashdata('success')): ?>toastr.success(<?= json_encode($m) ?>);<?php endif; ?>
         <?php if ($m = session()->getFlashdata('error')): ?>toastr.error(<?= json_encode($m) ?>);<?php endif; ?>
     });
+
+    // ---------- หน้าพิมพ์ (ปุ่ม "พิมพ์" ของทุกตาราง) ----------
+    var SPD_PRINT = <?= json_encode([
+        'system' => $sysName,
+        'agency' => 'ศพด.อร.78300',   // บรรทัดใต้ชื่อระบบในหน้าพิมพ์ (แทนชื่อหน่วยงานจากตั้งค่าระบบ)
+        'phone'  => $sysPhone,
+        'logo'   => site_setting('logo') ? site_url('uploads/logo/' . site_setting('logo')) : base_url('assets/logo.png'),
+        'font'   => base_url('assets/vendor/fonts/sarabun.css'),
+        'user'   => $fullName,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+
+    function spdEsc(t){ return $('<div>').text(t == null ? '' : t).html(); }
+
+    // ชื่อรายงานของตาราง: data-print-title > หัวการ์ด > ชื่อหน้า
+    function spdReportName($t) {
+        return $t.data('print-title') || $.trim($t.closest('.bg-white').find('h3').first().text()) || document.title.split('|')[0].trim();
+    }
+    // วันที่ พ.ศ. สำหรับชื่อไฟล์ เช่น 2569-11-26
+    function spdFileDate() {
+        var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return (d.getFullYear() + 543) + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    // ชื่อไฟล์ตอนดาวน์โหลด (Excel) / บันทึกเป็น PDF: "ชื่อรายงาน_2569-11-26"
+    function spdFileName($t) {
+        return (spdReportName($t) + '_' + spdFileDate()).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+    }
+
+    function spdPrintLayout(win, dt) {
+        var doc  = win.document;
+        var $tbl = $(dt.table().node());
+        // หัวรายงาน = หัวการ์ดของตาราง (เช่น "รายการรับใบเบิกพัสดุ ปีงบประมาณ 2570") หรือชื่อหน้า
+        // ตั้งชื่อหัวรายงานเองได้ด้วย <table data-print-title="..." data-print-sub="..."> (ไม่ตั้ง = ใช้หัวการ์ด)
+        var heading = spdReportName($tbl);
+        var subText = $tbl.data('print-sub') || '';
+        // บรรทัดตัวหนาบนสุด (ข้างโลโก้) เปลี่ยนได้ด้วย data-print-org (ไม่ตั้ง = ชื่อระบบ)
+        var orgName = $tbl.data('print-org') || SPD_PRINT.system;
+        var count   = dt.rows({ search: 'applied' }).count();
+        var search  = dt.search();
+        var now     = new Date().toLocaleString('th-TH', { dateStyle: 'long', timeStyle: 'short' });
+        var landscape = $tbl.find('thead th').length > 6;
+
+        var css =
+            '@page{size:A4 ' + (landscape ? 'landscape' : 'portrait') + ';margin:12mm 10mm 14mm;' +
+              '@bottom-left{content:"' + spdEsc(SPD_PRINT.system) + '";font:10px Sarabun,sans-serif;color:#64748b}' +
+              '@bottom-right{content:"หน้า " counter(page) " / " counter(pages);font:10px Sarabun,sans-serif;color:#64748b}}' +
+            '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}' +
+            'html,body{background:#fff!important;margin:0;padding:0}' +
+            'body{font-family:Sarabun,"TH Sarabun New",Tahoma,sans-serif;font-size:13px;color:#0f172a;line-height:1.45}' +
+            '.p-head{display:flex;align-items:center;gap:14px;padding-bottom:10px;border-bottom:3px solid #1e3a5f}' +
+            '.p-head img{width:58px;height:58px;object-fit:contain}' +
+            '.p-org{flex:1}.p-org b{display:block;font-size:18px;color:#1e3a5f;font-weight:700}' +
+            '.p-org span{font-size:13px;color:#475569}' +
+            '.p-meta{text-align:right;font-size:11px;color:#64748b;white-space:nowrap}' +
+            '.p-title{margin:14px 0 4px;text-align:center;font-size:17px;font-weight:700;color:#0f172a}' +
+            '.p-sub{text-align:center;font-size:12px;color:#475569;margin-bottom:10px}' +
+            '.p-sub .chip{display:inline-block;border:1px solid #cbd5e1;border-radius:999px;padding:1px 10px;margin:0 3px;background:#f8fafc}' +
+            'table.dataTable,table{width:100%!important;border-collapse:collapse!important;font-size:12px;margin:0!important}' +
+            'thead{display:table-header-group}tr{page-break-inside:avoid}' +
+            'thead th{background:#1e3a5f!important;color:#fff!important;font-weight:600;text-align:left;padding:7px 8px!important;border:1px solid #1e3a5f!important}' +
+            'tbody td{padding:6px 8px!important;border:1px solid #cbd5e1!important;vertical-align:top}' +
+            'tbody tr:nth-child(even) td{background:#f1f5f9!important}' +
+            'td:first-child,th:first-child{text-align:center;width:38px}' +
+            '.p-foot{display:flex;justify-content:space-between;margin-top:10px;font-size:11px;color:#64748b;border-top:1px solid #cbd5e1;padding-top:6px}';
+
+        $(doc.head).append('<link rel="stylesheet" href="' + SPD_PRINT.font + '">').append('<style>' + css + '</style>');
+        doc.title = spdFileName($tbl);   // Chrome ใช้ชื่อนี้เป็นชื่อไฟล์ตอน "บันทึกเป็น PDF"
+
+        var head =
+            '<div class="p-head">' +
+              '<img src="' + SPD_PRINT.logo + '" alt="">' +
+              '<div class="p-org"><b>' + spdEsc(orgName) + '</b><span>' + spdEsc(SPD_PRINT.agency) + '</span></div>' +
+              '<div class="p-meta">พิมพ์เมื่อ ' + spdEsc(now) + '</div>' +
+            '</div>' +
+            (heading !== orgName ? '<div class="p-title">' + spdEsc(heading) + '</div>' : '<div style="height:12px"></div>') +
+            '<div class="p-sub">' + (subText ? '<span class="chip">' + spdEsc(subText) + '</span>' : '') + '<span class="chip">จำนวน ' + count.toLocaleString('th-TH') + ' รายการ</span>' +
+              (search ? '<span class="chip">คำค้น: ' + spdEsc(search) + '</span>' : '') + '</div>';
+        var foot =
+            '<div class="p-foot"><span>ผู้พิมพ์: ' + spdEsc(SPD_PRINT.user || '-') + '</span>' +
+            '<span>' + spdEsc(SPD_PRINT.system) + ' — ' + spdEsc(SPD_PRINT.agency) + '</span></div>';
+
+        $(doc.body).find('h1').remove();
+        $(doc.body).prepend(head).append(foot);
+    }
 
     // ยืนยันการทำรายการแล้ว submit ฟอร์มที่ซ่อนไว้ (เหมือน confirmAction เดิม)
     function confirmAction(formId, message){

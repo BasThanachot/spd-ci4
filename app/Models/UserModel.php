@@ -18,7 +18,7 @@ class UserModel extends Model
 
     protected $allowedFields = [
         'username', 'password', 'full_name', 'role', 'personnel_id',
-        'is_active', 'created_at', 'created_by', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by',
+        'is_active', 'can_edit_specs', 'created_at', 'created_by', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by',
     ];
 
     public function findByUsername(string $username)

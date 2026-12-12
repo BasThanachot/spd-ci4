@@ -33,7 +33,10 @@
     </form>
 
     <div class="p-5">
-        <table class="datatable table-auto w-full text-sm">
+        <table class="datatable table-auto w-full text-sm" data-print-title="รายงานผลการตรวจรับ" data-print-org="รายงานผลการตรวจรับ" data-print-sub="<?php
+            $whName = ''; foreach ($departments as $dp) { if ((int) $dp->id === (int) $warehouse_id) { $whName = $dp->department_name; } }
+            echo esc('ปีงบประมาณ ' . $selected_year . ($whName ? ' · ' . $whName : ''));
+        ?>">
             <thead>
                 <tr class="text-left text-slate-500 border-b border-slate-200">
                     <th class="px-3 py-2 font-medium" style="width:50px">#</th>

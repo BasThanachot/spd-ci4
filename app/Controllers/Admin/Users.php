@@ -24,6 +24,14 @@ class Users extends AdminController
         $this->m = new UserModel();
     }
 
+    /** สิทธิ์แก้ไขคุณลักษณะวัสดุ (บันทึกเมื่อมีคอลัมน์ users.can_edit_specs แล้วเท่านั้น) */
+    private function specsPermission(): array
+    {
+        return specs_permission_ready()
+            ? ['can_edit_specs' => $this->request->getPost('can_edit_specs') ? 1 : 0]
+            : [];
+    }
+
     public function index()
     {
         return $this->render('admin/users/index', [
@@ -58,7 +66,7 @@ class Users extends AdminController
                     'is_active'    => 1,
                     'created_at'   => date('Y-m-d H:i:s'),
                     'created_by'   => current_user_id(),
-                ]);
+                ] + $this->specsPermission());
                 save_user_warehouses((int) $this->m->getInsertID(), (array) $this->request->getPost('warehouse_ids'));
 
                 return redirect()->to('admin/users')->with('success', 'เพิ่มผู้ใช้งานเรียบร้อยแล้ว');
@@ -105,7 +113,7 @@ class Users extends AdminController
                     'is_active'    => $this->request->getPost('is_active') ? 1 : 0,
                     'updated_at'   => date('Y-m-d H:i:s'),
                     'updated_by'   => current_user_id(),
-                ];
+                ] + $this->specsPermission();
                 // เปลี่ยนรหัสเฉพาะเมื่อกรอกใหม่ (เว้นว่าง = คงรหัสเดิม)
                 $pw = $this->request->getPost('password');
                 if (! empty($pw)) {

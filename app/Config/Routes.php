@@ -91,6 +91,26 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('restore/(:num)', 'Documents\Inspection::restore/$1');
     });
 
+    // ---- คุณลักษณะวัสดุอุปกรณ์ (ทุกคนดูได้ / แก้ไข: admin + ผู้ได้รับอนุญาต เช็คใน controller) ----
+    $routes->group('specs', static function ($routes) {
+        $routes->get('/', 'Specs::index');
+        $routes->get('trashed', 'Specs::trashed');
+        $routes->get('create', 'Specs::create');
+        $routes->post('create', 'Specs::create');
+        $routes->get('view/(:num)', 'Specs::view/$1');
+        $routes->get('edit/(:num)', 'Specs::edit/$1');
+        $routes->post('edit/(:num)', 'Specs::edit/$1');
+        $routes->post('delete/(:num)', 'Specs::delete/$1');
+        $routes->post('delete-image/(:num)', 'Specs::deleteImage/$1');
+        $routes->post('restore/(:num)', 'Specs::restore/$1');
+        // นำเข้าจาก Excel: อัปโหลด -> ตรวจสอบ -> ยืนยัน
+        $routes->get('import', 'Specs::import');
+        $routes->post('import', 'Specs::import');
+        $routes->get('import/preview', 'Specs::importPreview');
+        $routes->post('import/confirm', 'Specs::importConfirm');
+        $routes->post('import/cancel', 'Specs::importCancel');
+    });
+
     // ---- ผู้ดูแลระบบ: ข้อมูลพื้นฐาน (CRUD + soft delete) ----
     $adminCrud = static function ($routes, string $seg, string $ctrl) {
         $routes->group($seg, static function ($routes) use ($ctrl) {
